@@ -254,6 +254,20 @@ def _build_match_boxes(matched_kids: list) -> list[dict]:
     return boxes
 
 
+def _thumbnail_annotations(matched_kids: list, result: dict, is_video: bool) -> dict:
+    """Face-highlight kwargs for `_save_thumbnail`.
+
+    Videos get no overlay: the thumbnail is a single sampled frame, so boxes tell you
+    nothing about the video as a whole (and when no frame matched, the thumbnail falls
+    back to frame 0 while the coordinates came from a different frame entirely). The
+    bbox is still persisted on the activity row — the negative-example and confirm-match
+    flows re-detect on the saved analyzed frame, not on the thumbnail.
+    """
+    if is_video:
+        return {}
+    return {"boxes": _build_match_boxes(matched_kids), "all_faces": result.get("all_faces")}
+
+
 def _matched_face_bbox_json(matched_kids: list) -> str:
     """Serialize {kid_id: bbox} for the ones we have a bbox for, to persist on the activity row."""
     bboxes = {m["kid_id"]: m["bbox"] for m in matched_kids if m.get("bbox")}
@@ -542,8 +556,9 @@ async def analyze_photo(request: Request, file: UploadFile,
         google_photos_url = ""
         whatsapp_message_id = ""
         if db_settings.get("thumbnails_enabled", "true") != "false":
-            boxes = _build_match_boxes(matched_kids)
-            thumbnail_filename = _save_thumbnail(file_bytes, boxes=boxes, all_faces=result.get("all_faces"))
+            thumbnail_filename = _save_thumbnail(
+                file_bytes, **_thumbnail_annotations(matched_kids, result, is_video=False)
+            )
         gp_saved = False
         if result.get("matched"):
             matched_photo_path = save_matched_photo(
@@ -637,8 +652,9 @@ async def analyze_video(request: Request, file: UploadFile,
         forwarded = False
         gp_saved = False
         if best_frame_bytes and db_settings.get("thumbnails_enabled", "true") != "false":
-            boxes = _build_match_boxes(matched_kids)
-            thumbnail_filename = _save_thumbnail(best_frame_bytes, boxes=boxes, all_faces=result.get("all_faces"))
+            thumbnail_filename = _save_thumbnail(
+                best_frame_bytes, **_thumbnail_annotations(matched_kids, result, is_video=True)
+            )
         if result.get("matched"):
             video_filename = file.filename or "video.mp4"
             matched_photo_path = save_matched_photo(
@@ -1044,8 +1060,9 @@ async def retry_failed_media(request: Request, filename: str, kid_ids: str = "")
 
         thumbnail_filename = ""
         if best_frame_bytes and db_settings.get("thumbnails_enabled", "true") != "false":
-            boxes = _build_match_boxes(matched_kids)
-            thumbnail_filename = _save_thumbnail(best_frame_bytes, boxes=boxes, all_faces=result.get("all_faces"))
+            thumbnail_filename = _save_thumbnail(
+                best_frame_bytes, **_thumbnail_annotations(matched_kids, result, is_video)
+            )
 
         matched_photo_path = ""
         google_photos_url = ""

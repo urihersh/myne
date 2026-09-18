@@ -50,7 +50,7 @@
 
   <!-- Nav -->
   <nav class="bg-white sticky top-0 z-30 shadow-sm border-b border-gray-100">
-    <div class="max-w-6xl mx-auto px-6 h-14 flex items-center justify-between">
+    <div class="max-w-6xl mx-auto px-4 sm:px-6 h-14 flex items-center justify-between">
       <a href="/" class="flex items-center gap-2">
         <img src="/static/favicon.svg" class="w-7 h-7" alt="Myne" />
         <span class="text-sm font-bold text-gray-900">Myne</span>
@@ -67,7 +67,7 @@
       </div>
     </div>
     <!-- Tab bar -->
-    <div class="max-w-6xl mx-auto px-6">
+    <div class="max-w-6xl mx-auto px-4 sm:px-6">
       <div class="flex overflow-x-auto">
         <button onclick="showTab('activity')" id="tab-btn-activity" class="tab-btn active" data-i18n="tab_activity">Activity</button>
         <button onclick="showTab('kids')" id="tab-btn-kids" class="tab-btn" data-i18n="tab_kids">Kids</button>
@@ -79,7 +79,7 @@
     </div>
   </nav>
 
-  <main class="max-w-6xl mx-auto px-6 py-6">
+  <main class="max-w-6xl mx-auto px-4 sm:px-6 py-6">
 
     <!-- Model loading banner -->
     <div id="model-banner" class="hidden mb-5 flex items-center gap-3 px-4 py-3 bg-blue-50 border border-blue-200 rounded-2xl text-sm text-blue-800">
@@ -91,7 +91,7 @@
     <div id="tab-activity">
 
       <!-- Today stats -->
-      <div class="grid grid-cols-3 gap-4 mb-6">
+      <div class="grid grid-cols-3 gap-2 sm:gap-4 mb-6">
         <div class="bg-white rounded-2xl p-4 shadow-sm border border-gray-100 text-center">
           <p class="text-2xl font-bold text-emerald-600" id="act-matched">—</p>
           <p class="text-xs text-gray-400 mt-0.5" data-i18n="matched_today">matched today</p>
@@ -115,10 +115,10 @@
 
       <!-- Activity log -->
       <div class="bg-white rounded-2xl shadow-sm border border-gray-100 mb-5">
-        <div class="px-5 py-4 border-b border-gray-100 flex items-center justify-between">
+        <div class="px-4 sm:px-5 py-4 border-b border-gray-100 flex flex-wrap items-center justify-between gap-2">
           <h2 class="font-semibold text-gray-900" data-i18n="recent_activity">Recent Activity</h2>
           <div class="flex items-center gap-3">
-            <span class="text-xs text-gray-400" data-i18n="auto_refreshes">auto-refreshes</span>
+            <span class="hidden sm:inline text-xs text-gray-400" data-i18n="auto_refreshes">auto-refreshes</span>
             <div class="flex items-center rounded-xl overflow-hidden border border-gray-200">
               <button id="view-btn-table" onclick="setActivityView('table')" class="p-1.5 text-gray-400 hover:bg-gray-50 transition-colors" title="Table view">
                 <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M4 6h16M4 10h16M4 14h16M4 18h16"/></svg>
@@ -148,24 +148,24 @@
               <thead class="bg-gray-50/70">
                 <tr>
                   <th class="px-3 py-3 w-12"></th>
-                  <th class="text-start px-5 py-3 text-xs font-medium text-gray-400 uppercase tracking-wide" data-i18n="col_type">Type</th>
-                  <th class="text-start px-5 py-3 text-xs font-medium text-gray-400 uppercase tracking-wide" data-i18n="col_time">Time</th>
-                  <th class="text-start px-5 py-3 text-xs font-medium text-gray-400 uppercase tracking-wide" data-i18n="col_sender">Sender</th>
-                  <th class="text-start px-5 py-3 text-xs font-medium text-gray-400 uppercase tracking-wide" data-i18n="col_group">Group</th>
-                  <th class="text-start px-5 py-3 text-xs font-medium text-gray-400 uppercase tracking-wide" data-i18n="col_faces">Faces</th>
-                  <th class="text-start px-5 py-3 text-xs font-medium text-gray-400 uppercase tracking-wide" data-i18n="col_result">Result</th>
-                  <th class="text-start px-5 py-3 text-xs font-medium text-gray-400 uppercase tracking-wide" data-i18n="col_conf">Conf.</th>
+                  <th class="hidden sm:table-cell text-start px-5 py-3 text-xs font-medium text-gray-400 uppercase tracking-wide" data-i18n="col_type">Type</th>
+                  <th class="text-start px-3 sm:px-5 py-3 text-xs font-medium text-gray-400 uppercase tracking-wide" data-i18n="col_time">Time</th>
+                  <th class="hidden md:table-cell text-start px-5 py-3 text-xs font-medium text-gray-400 uppercase tracking-wide" data-i18n="col_sender">Sender</th>
+                  <th class="hidden sm:table-cell text-start px-5 py-3 text-xs font-medium text-gray-400 uppercase tracking-wide" data-i18n="col_group">Group</th>
+                  <th class="hidden lg:table-cell text-start px-5 py-3 text-xs font-medium text-gray-400 uppercase tracking-wide" data-i18n="col_faces">Faces</th>
+                  <th class="text-start px-3 sm:px-5 py-3 text-xs font-medium text-gray-400 uppercase tracking-wide" data-i18n="col_result">Result</th>
+                  <th class="hidden sm:table-cell text-start px-5 py-3 text-xs font-medium text-gray-400 uppercase tracking-wide" data-i18n="col_conf">Conf.</th>
                   <th class="px-3 py-3 w-20"></th>
                 </tr>
               </thead>
               <tbody id="activity-body">
-                <tr><td colspan="8" class="px-5 py-10 text-center text-gray-300" data-i18n="loading">Loading…</td></tr>
+                <tr><td colspan="9" class="px-5 py-10 text-center text-gray-300" data-i18n="loading">Loading…</td></tr>
               </tbody>
             </table>
           </div>
         </div>
         <div id="activity-grid-wrap" class="hidden p-4">
-          <div id="activity-grid" class="grid grid-cols-3 sm:grid-cols-4 lg:grid-cols-5 gap-3"></div>
+          <div id="activity-grid" class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-3"></div>
         </div>
       </div>
 
@@ -859,7 +859,10 @@
     }
 
     // ── Activity tab ─────────────────────────────────────────────────────────────
-    let activityView = localStorage.getItem('activityView') || 'table';
+    // No saved preference on a phone-sized screen → start in the card grid, where the
+    // thumbnail is the whole point rather than one cramped column of a 9-column table.
+    let activityView = localStorage.getItem('activityView')
+      || (window.matchMedia('(max-width: 640px)').matches ? 'grid' : 'table');
     let _activityRows = [];
 
     function setActivityView(v) {
@@ -910,16 +913,20 @@
         : `<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-medium bg-gray-100 text-gray-500">${t('type_photo')}</span>`;
     }
 
+    // Thumbnails are the main thing you look at on a phone, so they get bigger as the
+    // table sheds columns on narrow screens.
+    const THUMB_CLS = 'w-16 h-16 sm:w-14 sm:h-14';
+
     function buildTableRow(row) {
       const relTime = relativeTime(row.timestamp);
       const badge = _buildBadge(row, false);
       const conf = row.confidence > 0 ? `${(row.confidence * 100).toFixed(0)}%` : '-';
       const thumb = row.thumbnail_filename
         ? `<img src="/api/activity/thumbnail/${encodeURIComponent(row.thumbnail_filename)}"
-                class="w-14 h-14 rounded-lg object-cover cursor-pointer ring-1 ring-gray-100 hover:ring-emerald-400 transition-all"
+                class="${THUMB_CLS} rounded-lg object-cover cursor-pointer ring-1 ring-gray-100 hover:ring-emerald-400 transition-all"
                 onclick="openLightbox('/api/activity/thumbnail/${encodeURIComponent(row.thumbnail_filename)}')"
-                onerror="this.outerHTML='<div class=\\'w-14 h-14 rounded-lg bg-gray-100\\'></div>'" loading="lazy" />`
-        : '<div class="w-14 h-14 rounded-lg bg-gray-50"></div>';
+                onerror="this.outerHTML='<div class=\\'${THUMB_CLS} rounded-lg bg-gray-100\\'></div>'" loading="lazy" />`
+        : `<div class="${THUMB_CLS} rounded-lg bg-gray-50"></div>`;
       const runBtn = (row.has_original && !row.is_false_positive)
         ? `<button onclick="rerunActions(${row.id}, this)" title="${row.matched ? 'Re-forward, re-upload to Google Photos and save to folder' : 'Forward, upload to Google Photos and save to folder'}"
               class="inline-flex items-center gap-1 px-2 py-1 rounded-lg text-xs font-medium text-gray-400 hover:bg-emerald-50 hover:text-emerald-600 transition-colors whitespace-nowrap">
@@ -939,16 +946,24 @@
             ? `<span class="inline-flex items-center px-2 py-1 text-xs font-medium text-emerald-500" title="${t('confirmed_tooltip')}">✓</span>`
             : `<button onclick="confirmMatch(${row.id}, this)" class="inline-flex items-center gap-1 px-2 py-1 rounded-lg text-xs font-medium text-emerald-500 hover:bg-emerald-50 transition-colors whitespace-nowrap" title="${t('confirm_match')}">✓ ${t('confirm_match')}</button>`)
         : '';
+      // Columns hidden on narrow screens still carry their info — folded under the time cell.
+      // Each span's breakpoint mirrors the column it stands in for, so nothing shows twice.
+      const typeTxt = _isVideo(row) ? t('type_video') : t('type_photo');
+      const compactMeta =
+        `<span class="sm:hidden block text-gray-400 truncate max-w-[9rem]">${row.group_name}</span>
+         <span class="sm:hidden block text-gray-300">${typeTxt} · ${conf}</span>
+         <span class="md:hidden block text-gray-400 truncate max-w-[9rem]">${row.sender}</span>`;
       return `<tr class="border-t border-gray-50 hover:bg-gray-50/70 transition-colors">
         <td class="px-3 py-2">${thumb}</td>
-        <td class="px-3 py-2">${_mediaTypeBadge(row)}</td>
-        <td class="px-5 py-3 text-gray-400 whitespace-nowrap text-xs" title="${new Date(row.timestamp).toLocaleString()}">${relTime}</td>
-        <td class="px-5 py-3 text-gray-700 font-medium">${row.sender}</td>
-        <td class="px-5 py-3 text-gray-400 text-xs">${row.group_name}</td>
-        <td class="px-5 py-3 text-gray-600">${row.faces_detected}</td>
-        <td class="px-5 py-3" id="badge-cell-${row.id}">${badge}${_buildActions(row)}</td>
-        <td class="px-5 py-3 text-gray-600">${conf}</td>
-        <td class="px-3 py-2 space-x-1">${runBtn}${confirmBtn}${fpBtn}</td>
+        <td class="hidden sm:table-cell px-3 py-2">${_mediaTypeBadge(row)}</td>
+        <td class="px-3 sm:px-5 py-3 text-gray-400 text-xs align-top sm:align-middle" title="${new Date(row.timestamp).toLocaleString()}">
+          <span class="whitespace-nowrap">${relTime}</span>${compactMeta}</td>
+        <td class="hidden md:table-cell px-5 py-3 text-gray-700 font-medium">${row.sender}</td>
+        <td class="hidden sm:table-cell px-5 py-3 text-gray-400 text-xs">${row.group_name}</td>
+        <td class="hidden lg:table-cell px-5 py-3 text-gray-600">${row.faces_detected}</td>
+        <td class="px-3 sm:px-5 py-3" id="badge-cell-${row.id}">${badge}${_buildActions(row)}</td>
+        <td class="hidden sm:table-cell px-5 py-3 text-gray-600">${conf}</td>
+        <td class="px-3 py-2"><div class="flex flex-wrap gap-1">${runBtn}${confirmBtn}${fpBtn}</div></td>
       </tr>`;
     }
 
