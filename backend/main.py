@@ -813,12 +813,14 @@ async def mark_false_positive(activity_id: int, request: Request):
         if forward_to:
             try:
                 async with httpx.AsyncClient(timeout=10.0) as hx:
-                    await hx.post(f"{BOT_API_URL}/react", json={
+                    resp = await hx.post(f"{BOT_API_URL}/react", json={
                         "to": forward_to,
                         "message_id": row.whatsapp_message_id,
                         "emoji": "❌"
                     })
-                reacted = True
+                reacted = resp.is_success
+                if not reacted:
+                    print(f"[backend] WhatsApp reaction failed ({resp.status_code}): {resp.text}", flush=True)
             except Exception as e:
                 print(f"[backend] Failed to send WhatsApp reaction: {e}", flush=True)
 

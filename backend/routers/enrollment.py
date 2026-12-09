@@ -223,9 +223,9 @@ async def photo_thumbnail(kid_id: str, photo_id: str, request: Request):
     if not matches:
         raise HTTPException(status_code=404, detail="Photo not found")
     crop_b64 = face_service.get_face_crop_b64(str(matches[0]))
-    if not crop_b64:
-        raise HTTPException(status_code=404, detail="Could not generate thumbnail")
-    return Response(content=base64.b64decode(crop_b64), media_type="image/jpeg",
+    # No face re-detected (e.g. an already-cropped confirmed-match image) — serve the file as-is
+    content = base64.b64decode(crop_b64) if crop_b64 else matches[0].read_bytes()
+    return Response(content=content, media_type="image/jpeg",
                     headers={"Cache-Control": "max-age=3600"})
 
 

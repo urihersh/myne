@@ -446,7 +446,7 @@ app.post('/react', async (req, res) => {
     await sock.sendMessage(to, {
       react: {
         text: emoji,
-        key: { remoteJid: to, id: message_id }
+        key: { remoteJid: to, id: message_id, fromMe: true }  // our own forwarded message — without fromMe WhatsApp silently drops the reaction
       }
     });
     res.json({ success: true });

@@ -179,11 +179,15 @@ class FaceService:
         except Exception:
             return None
 
-    def get_face_crop_b64_at_bbox(self, image_path: str, bbox: list[float]) -> str | None:
-        """Crop a specific region (given a stored bbox) from the original image on disk."""
+    def get_face_crop_b64_at_bbox(self, image_path: str, bbox: list[float], pad: float = 0.0) -> str | None:
+        """Crop a specific region (given a stored bbox) from the original image on disk,
+        optionally expanded by `pad` × the box size on each side."""
         try:
             img = self._read(image_path)
             h, w = img.shape[:2]
+            if pad:
+                bw, bh = bbox[2] - bbox[0], bbox[3] - bbox[1]
+                bbox = [bbox[0] - bw * pad, bbox[1] - bh * pad, bbox[2] + bw * pad, bbox[3] + bh * pad]
             x1, y1, x2, y2 = [max(0, min(int(v), w if i % 2 == 0 else h)) for i, v in enumerate(bbox)]
             if x2 <= x1 or y2 <= y1:
                 return None
@@ -288,7 +292,9 @@ class FaceService:
         photo_id = str(uuid.uuid4())
         np.save(str(self.emb_dir(kid_id) / f"{photo_id}.npy"), embedding)
         try:
-            crop_b64 = self.get_face_crop_b64_at_bbox(image_path, matched_bbox)
+            # Padded crop: a tight face-only crop is too little context for the detector,
+            # so the enrolled-photo thumbnail (which re-detects) would come back empty.
+            crop_b64 = self.get_face_crop_b64_at_bbox(image_path, matched_bbox, pad=0.5)
             if crop_b64:
                 (self.enrolled_dir(kid_id) / f"{photo_id}.jpg").write_bytes(base64.b64decode(crop_b64))
         except Exception:
