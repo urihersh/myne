@@ -39,6 +39,9 @@ window.__ptShowPin = function () {
     'display:flex', 'flex-direction:column',
     'align-items:center', 'justify-content:center',
     'font-family:Inter,system-ui,sans-serif',
+    // Repeated digits (e.g. "11") are a double-tap — without this, mobile browsers
+    // zoom in and swallow the second tap. Pinch-zoom still works.
+    'touch-action:manipulation',
   ].join(';');
 
   overlay.innerHTML = `
@@ -58,7 +61,7 @@ window.__ptShowPin = function () {
       <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:10px;direction:ltr">
         ${[7,8,9,4,5,6,1,2,3,'',0,'⌫'].map(k => `
           <button data-key="${k}" style="
-            padding:16px 0;border-radius:14px;border:none;cursor:${k===''?'default':'pointer'};
+            padding:16px 0;border-radius:14px;border:none;touch-action:manipulation;cursor:${k===''?'default':'pointer'};
             background:${k===''?'transparent':'#1e293b'};color:#f8fafc;font-size:20px;font-weight:600;
             transition:background .1s;${k===''?'pointer-events:none':''}
           " ${k===''?'disabled':''} onmouseover="if(this.dataset.key!=='')this.style.background='#334155'" onmouseout="if(this.dataset.key!=='')this.style.background='#1e293b'">${k}</button>
