@@ -72,16 +72,22 @@ def _bbox_center_dist(a, b) -> float:
     return ((ax - bx) ** 2 + (ay - by) ** 2) ** 0.5
 
 
-def _best_match(face_embeddings: list, stored: list) -> tuple[float, int]:
-    """Return (best_similarity, index into face_embeddings) for the face closest to any
-    stored embedding. Shared by analyze_photo and analyze_video's per-frame scoring."""
-    best_conf, best_idx = -1.0, -1
+def _best_match(face_embeddings: list, stored: list, negatives: list | None = None) -> tuple[float, int, bool]:
+    """Return (best_similarity, index into face_embeddings, skipped_lookalike) for the face
+    closest to any stored embedding, ignoring faces that are at least as close to a known
+    look-alike (negative example). Every face is checked, so a look-alike classmate scoring
+    highest doesn't hide the real kid elsewhere in the same photo. `skipped_lookalike` is
+    True when a higher-scoring face was passed over for that reason. Index is -1 if no face
+    qualifies. Shared by analyze_photo and analyze_video's per-frame scoring."""
+    best_conf, best_idx, top_conf = -1.0, -1, -1.0
     for i, fe in enumerate(face_embeddings):
-        for se in stored:
-            d = float(np.dot(fe, se))
-            if d > best_conf:
-                best_conf, best_idx = d, i
-    return best_conf, best_idx
+        conf = max((float(np.dot(fe, se)) for se in stored), default=-1.0)
+        top_conf = max(top_conf, conf)
+        if negatives and _negative_confidence(fe, negatives) >= conf - NEG_MARGIN:
+            continue
+        if conf > best_conf:
+            best_conf, best_idx = conf, i
+    return best_conf, best_idx, top_conf > best_conf
 
 
 def _negative_confidence(face_embedding, negatives: list) -> float:
@@ -348,19 +354,16 @@ class FaceService:
             stored = self._load_embeddings(kid_id)
             if not stored:
                 continue
-            best_conf, best_idx = _best_match(face_embeddings, stored)
-
-            negatives = self._load_negative_embeddings(kid_id)
-            neg_conf = _negative_confidence(face_embeddings[best_idx], negatives) if negatives else 0.0
-            suppressed = bool(negatives) and neg_conf >= best_conf - NEG_MARGIN
+            best_conf, best_idx, skipped_lookalike = _best_match(
+                face_embeddings, stored, self._load_negative_embeddings(kid_id))
+            best_conf = max(best_conf, 0.0)
 
             kid_results.append({
                 "kid_id": kid_id,
                 "confidence": round(best_conf, 4),
-                "matched": best_conf >= thresholds.get(kid_id, DEFAULT_THRESHOLD) and not suppressed,
+                "matched": best_idx >= 0 and best_conf >= thresholds.get(kid_id, DEFAULT_THRESHOLD),
                 "bbox": all_faces_bboxes[best_idx] if best_idx >= 0 else None,
-                "suppressed_by_negative": suppressed,
-                "neg_confidence": round(neg_conf, 4) if negatives else None,
+                "suppressed_by_negative": skipped_lookalike,
             })
 
         return {
@@ -470,14 +473,11 @@ class FaceService:
                     stored = stored_embeddings.get(kid_id)
                     if not stored:
                         continue
-                    best_conf, best_idx = _best_match(face_embeddings, stored)
-
-                    negatives = negative_embeddings.get(kid_id)
-                    if negatives and best_idx >= 0:
-                        neg_conf = _negative_confidence(face_embeddings[best_idx], negatives)
-                        if neg_conf >= best_conf - NEG_MARGIN:
-                            frame_had_suppression = True
-                            continue  # this frame's face looks like a known look-alike — skip as evidence
+                    best_conf, best_idx, skipped_lookalike = _best_match(
+                        face_embeddings, stored, negative_embeddings.get(kid_id))
+                    frame_had_suppression |= skipped_lookalike
+                    if best_idx < 0:
+                        continue  # every face in this frame is a known look-alike — no evidence
 
                     # Maintain sorted top-3 list for this kid
                     top = kid_top_confs[kid_id]

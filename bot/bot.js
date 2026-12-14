@@ -20,13 +20,6 @@ process.on('unhandledRejection', (reason) => {
   process.exit(1);
 });
 
-// Baileys prints raw Signal session objects to stdout during message decryption.
-// Filter them out so they don't pollute the logs.
-const _origWrite = process.stdout.write.bind(process.stdout);
-process.stdout.write = (chunk, ...args) => {
-  if (typeof chunk === 'string' && chunk.includes('Closing session:')) return true;
-  return _origWrite(chunk, ...args);
-};
 
 // Tee stdout/stderr to data/logs/bot.log so the web UI can read it.
 (function setupFileLog() {
@@ -38,8 +31,19 @@ process.stdout.write = (chunk, ...args) => {
   );
   const _ow = process.stdout.write.bind(process.stdout);
   const _oe = process.stderr.write.bind(process.stderr);
-  process.stdout.write = (chunk, enc, cb) => { logStream.write(chunk); return _ow(chunk, enc, cb); };
-  process.stderr.write = (chunk, enc, cb) => { logStream.write(chunk); return _oe(chunk, enc, cb); };
+  // Baileys' Signal library console.logs raw session objects — including private keys —
+  // during decryption. Drop them from both the terminal and the log file.
+  const isSessionDump = (chunk) => String(chunk).includes('Closing session:');
+  // Timestamp each write in the file so "why was the 15:29 photo missed?" is answerable.
+  const stamp = (chunk) => `${new Date().toISOString()} ${chunk}`;
+  process.stdout.write = (chunk, enc, cb) => {
+    if (isSessionDump(chunk)) return true;
+    logStream.write(stamp(chunk)); return _ow(chunk, enc, cb);
+  };
+  process.stderr.write = (chunk, enc, cb) => {
+    if (isSessionDump(chunk)) return true;
+    logStream.write(stamp(chunk)); return _oe(chunk, enc, cb);
+  };
 })();
 
 const {
@@ -47,6 +51,7 @@ const {
   useMultiFileAuthState,
   DisconnectReason,
   downloadMediaMessage,
+  normalizeMessageContent,
   fetchLatestBaileysVersion,
 } = require('@whiskeysockets/baileys');
 const express = require('express');
@@ -160,22 +165,63 @@ function storeStatEntry(msg) {
 
 // --- Message type helpers ---
 
-function isImageMsg(msg) {
-  const msgType = Object.keys(msg.message || {})[0];
-  return msgType === 'imageMessage' ||
-    (msgType === 'documentMessage' && (msg.message?.documentMessage?.mimetype || '').startsWith('image/'));
+// Unwrap the real content of a message. Media often doesn't sit at the top level:
+// disappearing-message groups, view-once, "document with caption", edited messages and
+// album items from newer clients all wrap it, and group messages may carry a
+// senderKeyDistributionMessage / messageContextInfo alongside it — so looking only at
+// the first key of msg.message silently misses real photos.
+function mediaContent(msg) {
+  let content = normalizeMessageContent(msg.message);
+  if (content?.associatedChildMessage?.message) {
+    content = normalizeMessageContent(content.associatedChildMessage.message);
+  }
+  return content;
 }
 
-function isVideoMsg(msg) {
-  const msgType = Object.keys(msg.message || {})[0];
-  return msgType === 'videoMessage' ||
-    (msgType === 'documentMessage' && (msg.message?.documentMessage?.mimetype || '').startsWith('video/'));
+function mediaKind(msg) {
+  const c = mediaContent(msg);
+  if (!c) return null;
+  if (c.imageMessage) return 'image';
+  if (c.videoMessage) return 'video';
+  const mime = c.documentMessage?.mimetype || '';
+  if (mime.startsWith('image/')) return 'image';
+  if (mime.startsWith('video/')) return 'video';
+  return null;
 }
+
+// Message types that are expected in groups and never carry a photo/video
+const NON_MEDIA_TYPES = new Set([
+  'conversation', 'extendedTextMessage', 'reactionMessage', 'protocolMessage',
+  'senderKeyDistributionMessage', 'messageContextInfo', 'stickerMessage', 'audioMessage',
+  'pollCreationMessage', 'pollCreationMessageV3', 'pollUpdateMessage', 'contactMessage',
+  'locationMessage', 'albumMessage', 'pinInChatMessage', 'keepInChatMessage',
+]);
 
 function getSender(msg) {
   const jid = msg.key.participant || msg.key.remoteJid || '';
   const [localPart] = jid.split('@');
   return msg.pushName || localPart;
+}
+
+// Leave a trace when a message in a watched group is skipped for a reason other than
+// being plain text — undecryptable messages and unknown types used to vanish silently.
+async function logSkippedInWatchedGroup(msg) {
+  const groupId = msg.key.remoteJid;
+  if (!groupId?.endsWith('@g.us')) return;
+  const types = Object.keys(mediaContent(msg) || {});
+  const undecryptable = !msg.message || msg.messageStubType === 2; // 2 = CIPHERTEXT
+  if (!undecryptable && types.every(t => NON_MEDIA_TYPES.has(t))) return;
+  const settings = await getSettings();
+  let watchGroups = [];
+  try { watchGroups = JSON.parse(settings.watch_groups || '[]'); } catch (_) {}
+  const group = watchGroups.find(g => g.id === groupId);
+  if (!group && settings.scan_all_groups !== 'true') return;
+  const name = group?.name || groupId;
+  if (undecryptable) {
+    console.log(`[bot] Could not decrypt a message from "${name}" (${msg.messageStubParameters?.join(', ') || 'no details'}) — any photo in it was missed`);
+  } else {
+    console.log(`[bot] Skipped message from "${name}" with unrecognized type(s): ${types.join(', ')}`);
+  }
 }
 
 // --- WhatsApp connection ---
@@ -254,11 +300,15 @@ async function connect() {
       storeStatEntry(msg);
       if (msg.key.fromMe) continue;
 
-      const isImage = isImageMsg(msg);
-      const isVideo = isVideoMsg(msg);
+      const kind = mediaKind(msg);
+      const isImage = kind === 'image';
+      const isVideo = kind === 'video';
 
-      if (isImage || isVideo) tickMediaCounter();
-      if (!isImage && !isVideo) continue;
+      if (kind) tickMediaCounter();
+      else {
+        logSkippedInWatchedGroup(msg).catch(() => {});
+        continue;
+      }
 
       // For history-sync messages, only process media from the last 24h to avoid
       // re-processing the full Baileys initial sync on every bot restart
@@ -298,7 +348,7 @@ async function connect() {
         const downloadTimeout = new Promise((_, reject) =>
           setTimeout(() => reject(new Error('Download timed out after 60s')), 60000)
         );
-        buffer = await Promise.race([downloadMediaMessage(msg, 'buffer', {}), downloadTimeout]);
+        buffer = await Promise.race([downloadMediaMessage({ ...msg, message: mediaContent(msg) }, 'buffer', {}), downloadTimeout]);
       } catch (e) {
         console.error('[bot] Failed to download media:', e.message);
         continue;
