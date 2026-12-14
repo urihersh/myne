@@ -101,6 +101,13 @@ Installs Docker if needed, builds the containers, and starts everything. On firs
 
 Both containers are configured with `restart: unless-stopped`, so they recover automatically after a crash or a Docker restart.
 
+### Updating
+
+**Windows:** double-click `update.bat` in the `myne` folder.
+**Linux / macOS:** run `git pull && docker compose up -d --build`.
+
+Both pull the latest code and rebuild the containers; your `data/` folder is kept.
+
 ### Persist across machine reboots
 
 **Linux:** enable Docker to start on boot:
