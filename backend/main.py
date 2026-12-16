@@ -294,16 +294,22 @@ async def _forward_media(forward_to: str, media_bytes: bytes, matched_kids: list
         caption = _build_caption(names, len(matched_kids), best_conf, is_video, lang)
         endpoint = "send-video" if is_video else "send"
         payload_key = "video_b64" if is_video else "image_b64"
-        timeout = 60.0 if is_video else 15.0
+        # Generous timeouts: the bot waits out brief WhatsApp reconnects before sending
+        timeout = 180.0 if is_video else 90.0
         async with httpx.AsyncClient(timeout=timeout) as hx:
             response = await hx.post(f"{BOT_API_URL}/{endpoint}", json={
                 "to": forward_to,
                 "caption": caption,
                 payload_key: base64.b64encode(media_bytes).decode(),
             })
-            data = response.json()
-            message_id = data.get("message_id", "")
-        return True, None, message_id
+        if not response.is_success:
+            try:
+                err = response.json().get("error") or response.text
+            except Exception:
+                err = response.text
+            print(f"[backend] Forward failed ({response.status_code}): {err}", flush=True)
+            return False, f"bot returned {response.status_code}: {err}", ""
+        return True, None, response.json().get("message_id", "")
     except Exception as e:
         return False, str(e), ""
 
@@ -812,7 +818,7 @@ async def mark_false_positive(activity_id: int, request: Request):
         forward_to = get_settings().get("forward_to_id", "")
         if forward_to:
             try:
-                async with httpx.AsyncClient(timeout=10.0) as hx:
+                async with httpx.AsyncClient(timeout=90.0) as hx:
                     resp = await hx.post(f"{BOT_API_URL}/react", json={
                         "to": forward_to,
                         "message_id": row.whatsapp_message_id,
