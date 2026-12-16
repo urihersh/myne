@@ -22,6 +22,7 @@ load_dotenv(dotenv_path=Path(__file__).parent.parent / ".env")
 
 from database import init_db, get_settings, log_activity, save_setting, get_activity_by_id, mark_activity_manually_matched, mark_activity_false_positive, mark_activity_confirmed
 from face_service import FaceService, warm_up_model, get_model_status
+from dedup import RecentMatches, image_dhash
 from google_photos import GooglePhotosService
 from routers.enrollment import router as enrollment_router, load_kids, load_kid_meta, save_kid_meta
 from routers.settings import router as settings_router
@@ -41,6 +42,9 @@ LOG_PATHS = {
 }
 _LOG_MAX_BYTES = 10 * 1024 * 1024  # 10 MB
 _GENERIC_FILENAMES = {"photo.jpg", "video.mp4", "image.jpg"}
+# Photos matched in the last few minutes, to catch the same picture arriving twice
+# (e.g. WhatsApp's standard + HD copies).
+_recent_matches = RecentMatches()
 
 
 # ── Helpers ────────────────────────────────────────────────────────────────────
@@ -551,6 +555,18 @@ async def analyze_photo(request: Request, file: UploadFile,
         )
         matched_kids, best_confidence = _enrich_matches(result, kid_names)
 
+        # The same picture can arrive twice (e.g. standard + HD copy): act on the first match
+        # only — no second forward, save, or activity row.
+        photo_hash = None
+        if result.get("matched") and not force_actions and not skip_logging:
+            photo_hash = image_dhash(file_bytes)
+            age = _recent_matches.check_and_add(photo_hash) if photo_hash is not None else None
+            if age is not None:
+                print(f"[backend] Skipping duplicate photo from {sender} in {group_name}: "
+                      f"near-identical to one matched {age:.0f}s ago", flush=True)
+                return {**result, "matched": False, "duplicate": True, "forwarded": False,
+                        "saved_to_folder": False, "saved_to_gp": False}
+
         if force_actions:
             result["matched"] = True
             if not matched_kids:
@@ -586,6 +602,8 @@ async def analyze_photo(request: Request, file: UploadFile,
                 )
                 if fwd_err:
                     result["forward_error"] = fwd_err
+                    if photo_hash is not None:
+                        _recent_matches.forget(photo_hash)  # let a later copy try again
 
         result["forwarded"] = forwarded
         result["saved_to_folder"] = bool(matched_photo_path)

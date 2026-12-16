@@ -181,6 +181,14 @@ function mediaContent(msg) {
   return content;
 }
 
+// Linked copies (HD / original-quality duplicate uploads, album items) carry an association
+// to a parent message. Noting it in the log explains duplicate deliveries after the fact.
+function linkedCopyNote(msg) {
+  const ctx = mediaContent(msg)?.messageContextInfo || msg.message?.messageContextInfo;
+  const assoc = ctx?.messageAssociation;
+  return assoc ? ` [linked copy: type ${assoc.associationType}, parent ${assoc.parentMessageKey?.id || '?'}]` : '';
+}
+
 function mediaKind(msg) {
   const c = mediaContent(msg);
   if (!c) return null;
@@ -353,7 +361,7 @@ async function connect() {
       const delayMs = 3000 + Math.random() * 7000;
       await new Promise(r => setTimeout(r, delayMs));
 
-      console.log(`[bot] ${isVideo ? 'Video' : 'Image'} from "${groupName}", downloading...`);
+      console.log(`[bot] ${isVideo ? 'Video' : 'Image'} from "${groupName}", downloading...${linkedCopyNote(msg)}`);
 
       let buffer;
       try {
@@ -387,7 +395,7 @@ async function connect() {
         const result = res.data;
         const matchedKids = (result.matches || []).filter(m => m.matched);
         const extra = isVideo ? ` frames_sampled=${result.frames_sampled}` : '';
-        console.log(`[bot] matched=${result.matched}, faces=${result.faces_detected}${extra}, kids=${matchedKids.map(m => m.kid_name || m.kid_id).join(', ') || 'none'}, saved_to_folder=${result.saved_to_folder}, saved_to_gp=${result.saved_to_gp}`);
+        console.log(`[bot] matched=${result.matched}${result.duplicate ? ' (duplicate, skipped)' : ''}, faces=${result.faces_detected}${extra}, kids=${matchedKids.map(m => m.kid_name || m.kid_id).join(', ') || 'none'}, saved_to_folder=${result.saved_to_folder}, saved_to_gp=${result.saved_to_gp}`);
 
         if (result.matched) {
           const names = matchedKids.map(m => m.kid_name || 'your kid').join(' & ');
