@@ -283,7 +283,16 @@ async function connect() {
       // feedback loop where each reconnect kicks out the other, causing endless 440s.
       // Wait 30s to let the competing session stabilise before retrying.
       const reconnectDelay = code === 440 ? 30000 : 5000;
-      console.log(`[bot] Disconnected (code ${code}). Reconnect: ${shouldReconnect}`);
+      // Log the server's actual reason, not just the code: e.g. 500 is Baileys' catch-all
+      // for any stream error it doesn't recognise ("Stream Errored (ack)" etc.).
+      const err = lastDisconnect?.error;
+      let detail = '';
+      try {
+        const d = err?.data;
+        if (d?.tag) detail = ` ${JSON.stringify({ tag: d.tag, attrs: d.attrs })}`;
+        else if (d && typeof d === 'object') detail = ` ${JSON.stringify(d)}`;
+      } catch (_) {}
+      console.log(`[bot] Disconnected (code ${code}: ${err?.message || 'no message'}${detail.slice(0, 300)}). Reconnect: ${shouldReconnect}`);
       if (shouldReconnect) {
         setTimeout(connect, reconnectDelay);
       } else {
